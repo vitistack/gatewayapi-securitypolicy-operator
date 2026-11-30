@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	v1 "k8s.io/api/networking/v1"
+	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -74,6 +75,13 @@ func (r *NetworkPolicyReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 
+	// Fetch all TCPRoutes in the cluster, skipped if the TCPRoute v1 CRD is not installed
+	var tcpRouteList gatewayv1.TCPRouteList
+	if err := r.List(ctx, &tcpRouteList); err != nil && !meta.IsNoMatchError(err) {
+		log.Error(err, "Failed to list TCPRoutes")
+		return ctrl.Result{}, client.IgnoreNotFound(err)
+	}
+
 	// Fetch all Gateways in the cluster
 	var gatewayList gatewayv1.GatewayList
 	if err := r.List(ctx, &gatewayList); err != nil {
@@ -111,6 +119,23 @@ func (r *NetworkPolicyReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 					return ctrl.Result{}, err
 				}
 				log.Info("Patched GRPCRoute due to NetworkPolicy change", "GRPCRoute.Namespace", grpcRoute.Namespace, "GRPCRoute.Name", grpcRoute.Name)
+			}
+		}
+	}
+
+	// Loop through all TCPRoutes to find those that reference NetworkPolicy Name
+	for _, tcpRoute := range tcpRouteList.Items {
+		if _, ok := tcpRoute.Annotations[AnnotationSecurityPolicyLists]; ok {
+			// Create slice of AnnotationSecurityPolicyLists entries
+			annotationLists := tcpRoute.Annotations[AnnotationSecurityPolicyLists]
+			listEntries := strings.Split(annotationLists, ",")
+			if slices.Contains(listEntries, networkPolicy.Name) {
+				// Update the tcpRoute to trigger reconciliation
+				if err := notifyController(ctx, r.Client, &tcpRoute); err != nil {
+					log.Error(err, "Failed to notify TCPRoute", "TCPRoute.Namespace", tcpRoute.Namespace, "TCPRoute.Name", tcpRoute.Name)
+					return ctrl.Result{}, err
+				}
+				log.Info("Patched TCPRoute due to NetworkPolicy change", "TCPRoute.Namespace", tcpRoute.Namespace, "TCPRoute.Name", tcpRoute.Name)
 			}
 		}
 	}

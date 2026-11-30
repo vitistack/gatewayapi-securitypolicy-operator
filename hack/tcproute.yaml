@@ -1,0 +1,15 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: TCPRoute
+metadata:
+  name: my-tcproute
+  annotations:
+    securitypolicies.vitistack.io/default-action: deny
+#    securitypolicies.vitistack.io/addresses: "192.168.0.0/16"
+spec:
+  parentRefs:
+    - name: my-gateway # Refers to a Gateway resource named 'my-gateway'
+      sectionName: tcp # Attaches to the 'tcp' listener on the Gateway
+  rules:
+    - backendRefs:
+        - name: tcp-service # Routes to a Kubernetes Service named 'tcp-service'
+          port: 5432 # On port 5432 of the service

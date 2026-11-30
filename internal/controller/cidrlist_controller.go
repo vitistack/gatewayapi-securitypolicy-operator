@@ -42,7 +42,7 @@ type CIDRListReconciler struct {
 
 // +kubebuilder:rbac:groups=securitypolicy.vitistack.io,resources=cidrlists,verbs=get;list;watch
 
-// Reconcile notifies all HTTPRoutes, GRPCRoutes and Gateways that reference the
+// Reconcile notifies all HTTPRoutes, GRPCRoutes, TCPRoutes and Gateways that reference the
 // CIDRList in their lists annotation, so their SecurityPolicy is rebuilt.
 // This also runs when the CIDRList is deleted, so they fall back to NetworkPolicy.
 // The CIDRList status is owned by its creator and is never written here.
@@ -75,6 +75,13 @@ func (r *CIDRListReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 		return ctrl.Result{}, err
 	}
 
+	// Fetch all TCPRoutes in the cluster, skipped if the TCPRoute v1 CRD is not installed
+	var tcpRouteList gatewayv1.TCPRouteList
+	if err := r.List(ctx, &tcpRouteList); err != nil && !meta.IsNoMatchError(err) {
+		log.Error(err, "Failed to list TCPRoutes")
+		return ctrl.Result{}, err
+	}
+
 	// Fetch all Gateways in the cluster
 	var gatewayList gatewayv1.GatewayList
 	if err := r.List(ctx, &gatewayList); err != nil {
@@ -93,6 +100,9 @@ func (r *CIDRListReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 	}
 	for i := range grpcRouteList.Items {
 		objects = append(objects, referencingObject{"GRPCRoute", &grpcRouteList.Items[i]})
+	}
+	for i := range tcpRouteList.Items {
+		objects = append(objects, referencingObject{"TCPRoute", &tcpRouteList.Items[i]})
 	}
 	for i := range gatewayList.Items {
 		objects = append(objects, referencingObject{"Gateway", &gatewayList.Items[i]})
