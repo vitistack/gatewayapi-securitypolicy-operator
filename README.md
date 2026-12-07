@@ -3,13 +3,13 @@
 ## Description
 This operator enables dynamic integration of IP allow/deny lists with Gateway API resources. It monitors `CIDRList` and network policy objects and automatically applies IP-based allow/deny lists to Gateway API SecurityPolicies through annotations, ensuring network security rules are consistently enforced at the ingress layer.
 
-**Note**: This operator currently supports `HTTPRoute`, `GRPCRoute`, and `Gateway` resources. Support for additional resources such as `TCPRoute` will be added once they reach the v1 stability channel.
+**Note**: This operator currently supports `HTTPRoute`, `GRPCRoute`, `TCPRoute`, and `Gateway` resources. `TCPRoute` support requires a Gateway API release that serves `TCPRoute` as `v1` in the standard channel (e.g. v1.6.1); if the CRD is not installed, the `TCPRoute` controller is skipped.
 
 **Valid Annotations**:
 - `securitypolicies.vitistack.io/default-action`: Specifies default action for the security policy. Valid values: `deny` || `allow`. It defaults to `deny` if omitted.
 - `securitypolicies.vitistack.io/lists`: Specifies the name of a `CIDRList` or `NetworkPolicy`. For each name, the controller first looks for a cluster-scoped `CIDRList`. If no `CIDRList` is found, or the `CIDRList` CRD is not installed, it falls back to the `NetworkPolicy` with that name in namespace `network-policies`. It supports multiple lists separated by comma.
 - `securitypolicies.vitistack.io/addresses`: Specifies a list of IPv4/IPv6 CIDR blocks to be manually included, e.g., `10.20.30.40/32,172.16.12.0/24,2001:db8::/32`. Plain IP addresses without a prefix get `/32` (IPv4) or `/128` (IPv6) added automatically, e.g., `10.20.30.40` becomes `10.20.30.40/32`.
-- `securitypolicies.vitistack.io/countries`: Specifies a comma-separated list of ISO 3166-1 alpha-2 country codes to match on the client's geolocation, e.g., `US,GB,DE`. Codes are case-insensitive; any code not recognized as a valid Envoy country is silently omitted. CIDRs and countries are matched independently (OR). Country matching relies on Envoy Gateway geolocation (GeoIP) and is supported for `HTTPRoute` and `GRPCRoute` only.
+- `securitypolicies.vitistack.io/countries`: Specifies a comma-separated list of ISO 3166-1 alpha-2 country codes to match on the client's geolocation, e.g., `US,GB,DE`. Codes are case-insensitive; any code not recognized as a valid Envoy country is silently omitted. CIDRs and countries are matched independently (OR). Country matching relies on Envoy Gateway geolocation (GeoIP) and is supported for `HTTPRoute` and `GRPCRoute` only. On a `TCPRoute` the annotation is ignored, since Envoy Gateway only supports CIDR-based authorization for TCP.
 
 **Example**:
 ```yaml
@@ -22,7 +22,7 @@ metadata:
     securitypolicies.vitistack.io/lists: office-networks,example-securitypolicy-list
     securitypolicies.vitistack.io/addresses: 10.20.30.40,2001:db8:1234::/48
 ```
-- `securitypolicies.vitistack.io/countries`: Specifies a comma-separated list of ISO 3166-1 alpha-2 country codes to match on the client's geolocation, e.g., `US,GB,DE`. Codes are case-insensitive; any code not recognized as a valid Envoy country is silently omitted. CIDRs and countries are matched independently (OR). Country matching relies on Envoy Gateway geolocation (GeoIP) and is supported for `HTTPRoute` and `GRPCRoute` only.
+- `securitypolicies.vitistack.io/countries`: Specifies a comma-separated list of ISO 3166-1 alpha-2 country codes to match on the client's geolocation, e.g., `US,GB,DE`. Codes are case-insensitive; any code not recognized as a valid Envoy country is silently omitted. CIDRs and countries are matched independently (OR). Country matching relies on Envoy Gateway geolocation (GeoIP) and is supported for `HTTPRoute` and `GRPCRoute` only. On a `TCPRoute` the annotation is ignored, since Envoy Gateway only supports CIDR-based authorization for TCP.
 
 ## Getting Started
 

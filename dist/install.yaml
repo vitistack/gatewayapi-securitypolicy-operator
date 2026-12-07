@@ -79,6 +79,7 @@ rules:
   - gateways
   - grpcroutes
   - httproutes
+  - tcproutes
   verbs:
   - get
   - list
